@@ -14,10 +14,36 @@ odoo.define('mail.Chatter.sms', function (require) {
             this._super.apply(this, arguments);
             bus.add_channel('wizard.mass.sms');
             bus.add_channel('sms.sms');
-            bus.on('notification', this, function () {
-                var self = this;
-                self.trigger_up('reload');
+            bus.on('notification', this, this._onSmsBusNotification);
+        },
+
+        destroy: function () {
+            bus.off('notification', this, this._onSmsBusNotification);
+            this._super.apply(this, arguments);
+        },
+
+        /**
+         * Reload the thread when an SMS notification is received.
+         *
+         * Only reacts to the SMS channels and reloads the thread field with
+         * keepChanges, so unsaved edits on the record are preserved instead of
+         * being discarded on every unrelated bus notification.
+         *
+         * @private
+         * @param {Array} notifications
+         */
+        _onSmsBusNotification: function (notifications) {
+            var isSms = _.some(notifications, function (notification) {
+                var channel = notification[0];
+                var name = _.isArray(channel) ? channel[1] : channel;
+                return name === 'sms.sms' || name === 'wizard.mass.sms';
             });
+            if (isSms && this.fields.thread) {
+                this.trigger_up('reload', {
+                    fieldNames: [this.fields.thread.name],
+                    keepChanges: true,
+                });
+            }
         },
 
         /**
